@@ -222,12 +222,12 @@ public abstract class ThreadLeakBase : IDisposable
         var warmUpCount = Math.Min(WarmUpCycles, postCloseThreadCounts.Count);
         var settledBaseline = postCloseThreadCounts.Take(warmUpCount).Max();
         this.output.WriteLine($"Settled baseline (max of first {warmUpCount} warm-up cycles): {settledBaseline} threads");
-        this.output.WriteLine($"Leak tolerance: �{LeakToleranceThreads} threads");
+        this.output.WriteLine($"Leak tolerance: ±{LeakToleranceThreads} threads");
         for (var i = warmUpCount; i < postCloseThreadCounts.Count; i++)
         {
             var count = postCloseThreadCounts[i];
             var delta = count - settledBaseline;
-            this.output.WriteLine($"  Cycle {i + 1,2}: {count} threads  (? {delta:+#;-#;0} vs baseline)");
+            this.output.WriteLine($"  Cycle {i + 1,2}: {count} threads  (Δ {delta:+#;-#;0} vs baseline)");
             count.Should().BeLessOrEqualTo(settledBaseline + LeakToleranceThreads, because: $"cycle {i + 1} post-close thread count ({count}) must not exceed the settled baseline ({settledBaseline}) by more than {LeakToleranceThreads}.");
         }
         postListenerCount.Should().BeLessOrEqualTo(settledBaseline + LeakToleranceThreads, because: $"after cancelling notification streams, server-side handler threads must be released.");

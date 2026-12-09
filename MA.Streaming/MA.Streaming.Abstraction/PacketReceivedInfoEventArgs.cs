@@ -15,11 +15,25 @@
 // limitations under the License.
 // </copyright>
 
+using MA.DataPlatforms.Secu4.Routing.Contracts.Abstractions;
+
 namespace MA.Streaming.Abstraction;
 
 public class PacketReceivedInfoEventArgs : EventArgs
 {
     public PacketReceivedInfoEventArgs(long connectionId, string dataSource, string stream, string sessionKey, DateTime submitTime, byte[] messageBytes)
+        : this(connectionId, dataSource, stream, sessionKey, submitTime, messageBytes, null)
+    {
+    }
+
+    public PacketReceivedInfoEventArgs(
+        long connectionId,
+        string dataSource,
+        string stream,
+        string sessionKey,
+        DateTime submitTime,
+        byte[] messageBytes,
+        IMessageMetadata? messageMetadata)
     {
         this.ConnectionId = connectionId;
         this.DataSource = dataSource;
@@ -27,6 +41,7 @@ public class PacketReceivedInfoEventArgs : EventArgs
         this.SessionKey = sessionKey;
         this.SubmitTime = submitTime;
         this.MessageBytes = messageBytes;
+        this.MessageMetadata = messageMetadata;
     }
 
     public long ConnectionId { get; }
@@ -40,4 +55,6 @@ public class PacketReceivedInfoEventArgs : EventArgs
     public DateTime SubmitTime { get; }
 
     public byte[] MessageBytes { get; }
+
+    public IMessageMetadata? MessageMetadata { get; }
 }

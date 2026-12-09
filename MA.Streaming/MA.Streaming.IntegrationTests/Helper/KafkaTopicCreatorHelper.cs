@@ -52,7 +52,7 @@ internal class KafkaTopicCreatorHelper
             when (ex.InnerExceptions.OfType<CreateTopicsException>()
                     .All(e => e.Results.All(r => r.Error.Code == ErrorCode.TopicAlreadyExists)))
         {
-            // Topic already exists — not an error.
+            // Topic already exists â€” not an error.
         }
         catch (Exception ex)
         {

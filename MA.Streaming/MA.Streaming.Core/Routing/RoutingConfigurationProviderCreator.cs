@@ -109,7 +109,7 @@ public class RoutingConfigurationProviderCreator : IRoutingConfigurationProvider
         if (!File.Exists(filePath))
         {
             logger?.Info(
-                $"[Kafka publisher] broker config file NOT found at '{fullPath}' — using Stream API defaults " +
+                $"[Kafka publisher] broker config file NOT found at '{fullPath}' â€” using Stream API defaults " +
                 "(compression.type=zstd, linger.ms=20, batch.size=4194304, acks=1; see KafkaPublishingConfigCreator for full defaults).");
             return inner;
         }

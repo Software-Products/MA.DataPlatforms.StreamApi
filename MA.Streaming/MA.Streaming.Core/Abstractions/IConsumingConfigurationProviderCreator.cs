@@ -81,7 +81,7 @@ public class ConsumingConfigurationProviderCreator : IConsumingConfigurationProv
                 whitelist: whitelist);
         }
 
-        // No broker file — apply security-only decorator when credentials are set,
+        // No broker file â€” apply security-only decorator when credentials are set,
         // mirroring the inline security applied on the routing (publish) side.
         var security = securityConfigProvider.Provide();
         return security is not null

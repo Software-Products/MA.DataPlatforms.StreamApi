@@ -15,8 +15,6 @@
 // limitations under the License.
 // </copyright>
 
-using System.Timers;
-
 using MA.Common.Abstractions;
 using MA.DataPlatforms.Secu4.RouteSubscriberComponent.Abstractions;
 using MA.DataPlatforms.Secu4.Routing.Contracts;
@@ -25,12 +23,13 @@ using MA.Streaming.Contracts;
 using MA.Streaming.Core.Abstractions;
 using MA.Streaming.PrometheusMetrics;
 
-using Timer = System.Timers.Timer;
-
 namespace MA.Streaming.Core.SessionManagement;
 
 public class SessionInfoService : ISessionInfoService
 {
+    private const uint DefaultStartupRouteTimeoutSeconds = 60;
+    private const int StartupPollIntervalMs = 100;
+
     private readonly IInMemoryRepository<string, SessionDetailRecord> sessionInfoRepository;
     private readonly ISessionRouteSubscriberFactory sessionRouteSubscriberFactory;
     private readonly ILogger logger;
@@ -47,12 +46,12 @@ public class SessionInfoService : ISessionInfoService
     private readonly string endOfSessionPacketTypeName;
     private readonly string sessionInfoPacketTypeName;
     private readonly object startingLock = new();
-    private readonly Timer serviceStartingCompletedDetectionTimer;
-    private readonly AutoResetEvent startingAutoResetEvent = new(false);
     private readonly uint initialisationTimeoutSeconds;
+    private readonly uint startupRouteTimeoutSeconds;
     private IRouteSubscriber? sessionRouteSubscriber;
     private bool started;
-    private DateTime lastPacketTimeReceived;
+    private bool startedSuccessfully;
+    private long lastPacketTimeTicks = DateTime.UtcNow.Ticks;
 
     public SessionInfoService(
         IStreamingApiConfigurationProvider apiConfigurationProvider,
@@ -79,11 +78,15 @@ public class SessionInfoService : ISessionInfoService
         this.newSessionPacketTypeName = typeNameProvider.NewSessionPacketTypeName;
         this.endOfSessionPacketTypeName = typeNameProvider.EndOfSessionPacketTypeName;
         this.sessionInfoPacketTypeName = typeNameProvider.SessionInfoPacketTypeName;
-        this.initialisationTimeoutSeconds = apiConfigurationProvider.Provide().InitialisationTimeoutSeconds > 1
-            ? apiConfigurationProvider.Provide().InitialisationTimeoutSeconds
+        var apiConfiguration = apiConfigurationProvider.Provide();
+        this.initialisationTimeoutSeconds = apiConfiguration.InitialisationTimeoutSeconds > 1
+            ? apiConfiguration.InitialisationTimeoutSeconds
             : 3;
-        this.serviceStartingCompletedDetectionTimer = new Timer(1000);
-        this.serviceStartingCompletedDetectionTimer.Elapsed += this.ServiceStartingCompletedDetectionTimerElapsed;
+
+        // The hard timeout must exceed the idle window, otherwise startup could never succeed.
+        this.startupRouteTimeoutSeconds = Math.Max(
+            apiConfiguration.StartupRouteTimeoutSeconds > 0 ? apiConfiguration.StartupRouteTimeoutSeconds : DefaultStartupRouteTimeoutSeconds,
+            this.initialisationTimeoutSeconds + 1);
     }
 
     public event EventHandler<SessionsInfoChangeEventArg>? SessionStarted;
@@ -156,13 +159,13 @@ public class SessionInfoService : ISessionInfoService
         }
     }
 
-    public void Start()
+    public bool Start()
     {
         lock (this.startingLock)
         {
             if (this.started)
             {
-                return;
+                return this.startedSuccessfully;
             }
 
             this.started = true;
@@ -170,15 +173,21 @@ public class SessionInfoService : ISessionInfoService
             {
                 this.sessionRouteSubscriber = this.sessionRouteSubscriberFactory.Create();
                 this.sessionRouteSubscriber.PacketReceived += this.SessionRouteSubscriber_PacketReceived;
+                Interlocked.Exchange(ref this.lastPacketTimeTicks, DateTime.UtcNow.Ticks);
                 this.sessionRouteSubscriber.Subscribe();
-                this.lastPacketTimeReceived = DateTime.UtcNow;
-                this.serviceStartingCompletedDetectionTimer.Enabled = true;
-                this.startingAutoResetEvent.WaitOne();
+                if (!this.WaitForRouteToGoIdle())
+                {
+                    return false;
+                }
+
+                this.startedSuccessfully = true;
                 this.ServiceStarted?.Invoke(this, DateTime.UtcNow);
+                return true;
             }
             catch (Exception ex)
             {
                 this.logger.Error(ex.ToString());
+                return false;
             }
         }
     }
@@ -267,23 +276,35 @@ public class SessionInfoService : ISessionInfoService
         this.SessionUpdated?.Invoke(this, new SessionsInfoChangeEventArg(foundItem.SessionKey, foundItem.DataSource));
     }
 
-    private void ServiceStartingCompletedDetectionTimerElapsed(object? sender, ElapsedEventArgs e)
+    // A hard timeout guarantees startup returns even if the session route never goes idle.
+    private bool WaitForRouteToGoIdle()
     {
-        this.serviceStartingCompletedDetectionTimer.Enabled = false;
-        if ((DateTime.UtcNow - this.lastPacketTimeReceived).TotalSeconds < this.initialisationTimeoutSeconds)
+        var deadline = DateTime.UtcNow.AddSeconds(this.startupRouteTimeoutSeconds);
+        while (true)
         {
-            this.serviceStartingCompletedDetectionTimer.Enabled = true;
-            return;
-        }
+            var now = DateTime.UtcNow;
+            var lastPacketTime = new DateTime(Interlocked.Read(ref this.lastPacketTimeTicks), DateTimeKind.Utc);
+            if ((now - lastPacketTime).TotalSeconds >= this.initialisationTimeoutSeconds)
+            {
+                return true;
+            }
 
-        this.startingAutoResetEvent.Set();
+            if (now >= deadline)
+            {
+                this.logger.Error(
+                    $"Timed out after {this.startupRouteTimeoutSeconds}s waiting for the session route to finish startup processing; session info may be incomplete.");
+                return false;
+            }
+
+            Thread.Sleep(StartupPollIntervalMs);
+        }
     }
 
     private void SessionRouteSubscriber_PacketReceived(object? sender, RoutingDataPacket e)
     {
         try
         {
-            this.lastPacketTimeReceived = DateTime.UtcNow;
+            Interlocked.Exchange(ref this.lastPacketTimeTicks, DateTime.UtcNow.Ticks);
             var packet = this.GetPacket(e);
             if (packet is null)
             {

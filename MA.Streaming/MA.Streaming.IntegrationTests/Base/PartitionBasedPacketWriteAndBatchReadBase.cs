@@ -58,7 +58,7 @@ public abstract class PartitionBasedPacketWriteAndBatchReadBase
 
     private TestContext Ctx => Contexts.GetOrAdd(this.GetType(), _ => new TestContext());
 
-    // -- configuration overrides -----------------------------------------------
+    // ── configuration overrides ───────────────────────────────────────────────
 
     protected abstract string BrokerUrl { get; }
 
@@ -79,7 +79,7 @@ public abstract class PartitionBasedPacketWriteAndBatchReadBase
     protected virtual IKafkaSecurityConfigurationProvider CreateSecurityProvider() =>
         new EmptyKafkaSecurityConfigProvider();
 
-    // -- infrastructure --------------------------------------------------------
+    // ── infrastructure ────────────────────────────────────────────────────────
 
     private readonly ITestOutputHelper outputHelper;
     private readonly ILogger logger = Substitute.For<ILogger>();
@@ -186,7 +186,7 @@ public abstract class PartitionBasedPacketWriteAndBatchReadBase
         }
     }
 
-    // -- [Fact] tests ----------------------------------------------------------
+    // ── [Fact] tests ──────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Publish_One_DataPacket_Using_AppGroup1Stream_And_SessionKey_To_Partition_One()

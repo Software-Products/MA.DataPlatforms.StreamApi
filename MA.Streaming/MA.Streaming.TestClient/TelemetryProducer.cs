@@ -70,7 +70,7 @@ public class TelemetryProducer
                 Name = "Engine Temperature",
                 ApplicationName = AppName,
                 Description = "Engine coolant temperature",
-                Units = "캜",
+                Units = "째C",
                 DataType = DataType.Float64,
                 FormatString = DefaultFormatString,
                 Groups =
@@ -111,7 +111,7 @@ public class TelemetryProducer
                 Name = "Front Left Brake Temperature",
                 ApplicationName = AppName,
                 Description = "Front left brake disc temperature",
-                Units = "캜",
+                Units = "째C",
                 DataType = DataType.Float64,
                 FormatString = DefaultFormatString,
                 MinValue = 0.0,
@@ -198,7 +198,7 @@ public class TelemetryProducer
                 }, // Temperature value
                 Units =
                 {
-                    "캜"
+                    "째C"
                 }
             },
             new EventDefinition
@@ -220,7 +220,7 @@ public class TelemetryProducer
                 Units =
                 {
                     "",
-                    "캜"
+                    "째C"
                 }
             }
         },
@@ -284,7 +284,7 @@ public class TelemetryProducer
                         "weather", "dry"
                     },
                     {
-                        "temperature", "22캜"
+                        "temperature", "22째C"
                     }
                 }
             });

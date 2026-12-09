@@ -87,7 +87,8 @@ public class EssentialPacketsReaderConnectorService : IEssentialPacketsReaderCon
             string.Empty,
             e.Key ?? string.Empty,
             e.SubmitTime,
-            e.Message);
+            e.Message,
+            e.MessageMetadata);
 
         this.PacketReceived?.Invoke(
             this,

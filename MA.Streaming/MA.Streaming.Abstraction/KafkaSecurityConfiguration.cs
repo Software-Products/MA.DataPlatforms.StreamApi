@@ -37,7 +37,7 @@ namespace MA.Streaming.Abstraction;
 /// </summary>
 public class KafkaSecurityConfiguration
 {
-    // -- SASL ----------------------------------------------------------------
+    // ── SASL ────────────────────────────────────────────────────────────────
 
     /// <summary>SASL username. When set, security is applied using <see cref="Protocol"/> and <see cref="Mechanism"/>.</summary>
     public string? SaslUsername { get; set; }
@@ -45,7 +45,7 @@ public class KafkaSecurityConfiguration
     /// <summary>SASL password.</summary>
     public string? SaslPassword { get; set; }
 
-    // -- Protocol / Mechanism ------------------------------------------------
+    // ── Protocol / Mechanism ────────────────────────────────────────────────
 
     /// <summary>
     /// Security protocol. Accepted values: <c>Plaintext</c>, <c>Ssl</c>, <c>SaslPlaintext</c>, <c>SaslSsl</c>.
@@ -59,7 +59,7 @@ public class KafkaSecurityConfiguration
     /// </summary>
     public string? Mechanism { get; set; }
 
-    // -- SSL -----------------------------------------------------------------
+    // ── SSL ─────────────────────────────────────────────────────────────────
 
     /// <summary>Path to the CA certificate file for verifying the broker's SSL certificate.</summary>
     public string? SslCaLocation { get; set; }

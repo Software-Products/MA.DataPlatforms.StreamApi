@@ -15,7 +15,7 @@
 // limitations under the License.
 // </copyright>
 
-using System.Timers;
+using System.Collections.Concurrent;
 
 using MA.Common.Abstractions;
 using MA.DataPlatforms.Secu4.RouteSubscriberComponent.Abstractions;
@@ -25,12 +25,13 @@ using MA.Streaming.Contracts;
 using MA.Streaming.Core.Abstractions;
 using MA.Streaming.PrometheusMetrics;
 
-using Timer = System.Timers.Timer;
-
 namespace MA.Streaming.Core.DataFormatManagement;
 
 public class DataFormatInfoService : IDataFormatInfoService
 {
+    private const uint DefaultStartupRouteTimeoutSeconds = 60;
+    private const int StartupPollIntervalMs = 100;
+
     private readonly IDataFormatRoutesFactory dataFormatRoutesFactory;
     private readonly IDataSourcesRepository dataSourcesRepository;
     private readonly IDataFormatRouteSubscriberFactory dataFormatRouteSubscriberFactory;
@@ -46,11 +47,12 @@ public class DataFormatInfoService : IDataFormatInfoService
     private readonly object startingLock = new();
     private readonly string dataFormatDefinitionPacketTypeName;
     private readonly List<IRouteSubscriber> dataFormatRouteSubscribers = [];
-    private readonly Timer serviceStartingCompletedDetectionTimer;
-    private readonly AutoResetEvent startingAutoResetEvent = new(false);
+    private readonly ConcurrentDictionary<string, byte> dataSourcesWithPackets = new();
     private readonly uint initialisationTimeoutSeconds;
+    private readonly uint startupRouteTimeoutSeconds;
     private bool started;
-    private DateTime lastPacketTimeReceived;
+    private bool startedSuccessfully;
+    private long lastPacketTimeTicks = DateTime.UtcNow.Ticks;
 
     public DataFormatInfoService(
         IStreamingApiConfigurationProvider apiConfigurationProvider,
@@ -79,11 +81,15 @@ public class DataFormatInfoService : IDataFormatInfoService
         this.logger = logger;
         this.dataSourceDataFormatsRepository = dataSourceDataFormatsRepository;
         this.dataFormatDefinitionPacketTypeName = typeNameProvider.DataFormatDefinitionPacketTypeName;
-        this.initialisationTimeoutSeconds = apiConfigurationProvider.Provide().InitialisationTimeoutSeconds > 1
-            ? apiConfigurationProvider.Provide().InitialisationTimeoutSeconds
+        var apiConfiguration = apiConfigurationProvider.Provide();
+        this.initialisationTimeoutSeconds = apiConfiguration.InitialisationTimeoutSeconds > 1
+            ? apiConfiguration.InitialisationTimeoutSeconds
             : 3;
-        this.serviceStartingCompletedDetectionTimer = new Timer(1000);
-        this.serviceStartingCompletedDetectionTimer.Elapsed += this.ServiceStartingCompletedDetectionTimerElapsed;
+
+        // The hard timeout must exceed the idle window, otherwise startup could never succeed.
+        this.startupRouteTimeoutSeconds = Math.Max(
+            apiConfiguration.StartupRouteTimeoutSeconds > 0 ? apiConfiguration.StartupRouteTimeoutSeconds : DefaultStartupRouteTimeoutSeconds,
+            this.initialisationTimeoutSeconds + 1);
     }
 
     public event EventHandler<DataFormatRecord>? NewRecordFound;
@@ -117,13 +123,13 @@ public class DataFormatInfoService : IDataFormatInfoService
         return this.dataSourceDataFormatsRepository.Get(datasource) ?? [];
     }
 
-    public void Start()
+    public bool Start()
     {
         lock (this.startingLock)
         {
             if (this.started)
             {
-                return;
+                return this.startedSuccessfully;
             }
 
             this.started = true;
@@ -137,53 +143,85 @@ public class DataFormatInfoService : IDataFormatInfoService
                 }
 
                 this.dataSourcesRepository.DataSourceAdded += this.DataSourcesRepository_DataSourceAdded;
-                this.CreateRouteSubscriberAndStartsSubscribing(preExistDataSources);
+                if (!this.CreateRouteSubscriberAndStartsSubscribing(preExistDataSources))
+                {
+                    return false;
+                }
+
+                this.startedSuccessfully = true;
                 this.ServiceStarted?.Invoke(this, DateTime.UtcNow);
+                return true;
             }
             catch (Exception ex)
             {
                 this.logger.Error(ex.ToString());
+                return false;
             }
         }
     }
 
     public void Stop()
     {
-        this.dataFormatRouteSubscribers.ForEach(i =>
+        IRouteSubscriber[] subscribers;
+        lock (this.dataFormatRouteSubscribers)
         {
-            i.Unsubscribe();
-            i.PacketReceived -= this.DataFormatRouteSubscriberPacketReceived;
-        });
+            subscribers = [.. this.dataFormatRouteSubscribers];
+        }
+
+        foreach (var subscriber in subscribers)
+        {
+            subscriber.Unsubscribe();
+            subscriber.PacketReceived -= this.DataFormatRouteSubscriberPacketReceived;
+        }
 
         this.ServiceStopped?.Invoke(this, DateTime.UtcNow);
     }
 
-    private void ServiceStartingCompletedDetectionTimerElapsed(object? sender, ElapsedEventArgs e)
-    {
-        this.serviceStartingCompletedDetectionTimer.Enabled = false;
-        if ((DateTime.UtcNow - this.lastPacketTimeReceived).TotalSeconds < this.initialisationTimeoutSeconds)
-        {
-            this.serviceStartingCompletedDetectionTimer.Enabled = true;
-            return;
-        }
-
-        this.startingAutoResetEvent.Set();
-    }
-
-    private void CreateRouteSubscriberAndStartsSubscribing(IReadOnlyList<string> dataSourcesToSubscribe)
+    private bool CreateRouteSubscriberAndStartsSubscribing(IReadOnlyList<string> dataSourcesToSubscribe)
     {
         if (dataSourcesToSubscribe.Count < 1)
         {
-            return;
+            return true;
         }
 
         var routeSubscriber = this.dataFormatRouteSubscriberFactory.Create(this.dataFormatRoutesFactory.Create(dataSourcesToSubscribe));
-        this.dataFormatRouteSubscribers.Add(routeSubscriber);
+        lock (this.dataFormatRouteSubscribers)
+        {
+            this.dataFormatRouteSubscribers.Add(routeSubscriber);
+        }
+
         routeSubscriber.PacketReceived += this.DataFormatRouteSubscriberPacketReceived;
+        Interlocked.Exchange(ref this.lastPacketTimeTicks, DateTime.UtcNow.Ticks);
         routeSubscriber.Subscribe();
-        this.lastPacketTimeReceived = DateTime.UtcNow;
-        this.serviceStartingCompletedDetectionTimer.Enabled = true;
-        this.startingAutoResetEvent.WaitOne();
+        return this.WaitForRoutesToGoIdle(dataSourcesToSubscribe);
+    }
+
+    // Each caller polls for itself so concurrent callers can never strand one another,
+    // and a hard timeout guarantees the call returns even if the routes never settle.
+    private bool WaitForRoutesToGoIdle(IReadOnlyList<string> dataSourcesToSubscribe)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(this.startupRouteTimeoutSeconds);
+        while (true)
+        {
+            var now = DateTime.UtcNow;
+            var lastPacketTime = new DateTime(Interlocked.Read(ref this.lastPacketTimeTicks), DateTimeKind.Utc);
+            if ((now - lastPacketTime).TotalSeconds >= this.initialisationTimeoutSeconds)
+            {
+                return true;
+            }
+
+            if (now >= deadline)
+            {
+                var silentDataSources = dataSourcesToSubscribe.Where(i => !this.dataSourcesWithPackets.ContainsKey(i)).ToList();
+                this.logger.Error(
+                    $"Timed out after {this.startupRouteTimeoutSeconds}s waiting for data format routes to finish startup processing. " +
+                    $"Data sources with no packets received: {(silentDataSources.Count > 0 ? string.Join(", ", silentDataSources) : "none")}. " +
+                    $"Requested data sources: {string.Join(", ", dataSourcesToSubscribe)}.");
+                return false;
+            }
+
+            Thread.Sleep(StartupPollIntervalMs);
+        }
     }
 
     private void DataSourcesRepository_DataSourceAdded(object? sender, string e)
@@ -193,15 +231,28 @@ public class DataFormatInfoService : IDataFormatInfoService
             return;
         }
 
-        this.dataSourceDataFormatsRepository.AddOrUpdate(e, []);
-        this.CreateRouteSubscriberAndStartsSubscribing([e]);
+        try
+        {
+            this.dataSourceDataFormatsRepository.AddOrUpdate(e, []);
+            this.CreateRouteSubscriberAndStartsSubscribing([e]);
+        }
+        catch (Exception ex)
+        {
+            this.logger.Error($"Failed to subscribe to data format route for data source '{e}': {ex}");
+        }
     }
 
     private void DataFormatRouteSubscriberPacketReceived(object? sender, RoutingDataPacket e)
     {
         try
         {
-            this.lastPacketTimeReceived = DateTime.UtcNow;
+            Interlocked.Exchange(ref this.lastPacketTimeTicks, DateTime.UtcNow.Ticks);
+            var receivedDataSource = this.routingMappingInfoRepository.GetRouteInfo(e.Route)?.RouteNameInfo.DataSource;
+            if (receivedDataSource is not null)
+            {
+                this.dataSourcesWithPackets.TryAdd(receivedDataSource, 0);
+            }
+
             var packet = this.GetPacket(e);
             if (packet is null)
             {

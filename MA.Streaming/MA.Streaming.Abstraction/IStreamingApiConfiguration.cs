@@ -39,6 +39,12 @@ public interface IStreamingApiConfiguration
 
     public uint InitialisationTimeoutSeconds { get; }
 
+    /// <summary>
+    /// Hard upper bound, in seconds, on waiting for data format routes to finish startup processing.
+    /// <c>0</c> means the default (60). Always at least <see cref="InitialisationTimeoutSeconds"/> + 1.
+    /// </summary>
+    public uint StartupRouteTimeoutSeconds { get; }
+
     public uint TerminationTimeoutSeconds { get; }
 
     public string Domain { get; }
@@ -51,7 +57,7 @@ public interface IStreamingApiConfiguration
 
     /// <summary>
     /// When <see langword="true"/>, enables the router's Prometheus metrics for the publish side by
-    /// turning on the Kafka producer statistics callback. Defaults to <see langword="false"/> — the
+    /// turning on the Kafka producer statistics callback. Defaults to <see langword="false"/> â€” the
     /// callback never fires and there is zero overhead. The callback is timer-based (not per-message),
     /// so cost does not scale with message volume.
     /// </summary>

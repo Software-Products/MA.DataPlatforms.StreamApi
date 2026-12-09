@@ -48,7 +48,7 @@ namespace MA.Streaming.IntegrationTests.Base;
 /// </summary>
 public abstract class TopicBasedPacketWriteAndReadBase
 {
-    // -- per-concrete-type shared state ---------------------------------------
+    // ── per-concrete-type shared state ───────────────────────────────────────
 
     private sealed class TestContext
     {
@@ -64,7 +64,7 @@ public abstract class TopicBasedPacketWriteAndReadBase
 
     private TestContext Ctx => Contexts.GetOrAdd(this.GetType(), _ => new TestContext());
 
-    // -- configuration � override in concrete subclass ------------------------
+    // ── configuration — override in concrete subclass ────────────────────────
 
     protected abstract string BrokerUrl { get; }
 
@@ -83,7 +83,7 @@ public abstract class TopicBasedPacketWriteAndReadBase
     protected virtual IKafkaSecurityConfigurationProvider CreateSecurityProvider() =>
         new EmptyKafkaSecurityConfigProvider();
 
-    // -- test infrastructure ---------------------------------------------------
+    // ── test infrastructure ───────────────────────────────────────────────────
 
     private readonly ITestOutputHelper outputHelper;
 
@@ -183,7 +183,7 @@ public abstract class TopicBasedPacketWriteAndReadBase
         }
     }
 
-    // -- [Fact] test methods ---------------------------------------------------
+    // ── [Fact] test methods ───────────────────────────────────────────────────
 
     [Fact]
     public async Task Publish_One_DataPacket_Using_AppGroup1Stream_And_SessionKey_To_AppStream1_Topic()

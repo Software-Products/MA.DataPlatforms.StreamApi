@@ -37,7 +37,7 @@ public interface ISessionInfoService
 
     (bool Success, string Message) AddNewSession(string sessionKey, NewSessionPacketDto newSessionPacket);
 
-    public void Start();
+    public bool Start();
 
     public void Stop();
 }

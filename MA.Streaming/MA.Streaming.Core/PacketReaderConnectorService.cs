@@ -113,6 +113,7 @@ public class PacketReaderConnectorService : IPacketReaderConnectorService
                 messageStreamName,
                 e.Key ?? string.Empty,
                 e.SubmitTime,
-                e.Message));
+                e.Message,
+                e.MessageMetadata));
     }
 }

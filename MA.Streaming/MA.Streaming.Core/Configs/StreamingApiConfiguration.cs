@@ -42,7 +42,8 @@ public class StreamingApiConfiguration : IStreamingApiConfiguration
         string? kafkaBrokerConfigWhitelistFilePath = null,
         KafkaSecurityConfiguration? security = null,
         bool? enableRouterPublishMetrics = false,
-        bool? enableRouterConsumeMetrics = false)
+        bool? enableRouterConsumeMetrics = false,
+        uint? startupRouteTimeoutSeconds = 60)
     {
         this.KafkaBrokerPublishingConfigFilePath = kafkaBrokerPublishingConfigFilePath != null
             ? kafkaBrokerPublishingConfigFilePath.EndsWith("json", StringComparison.Ordinal)
@@ -77,6 +78,7 @@ public class StreamingApiConfiguration : IStreamingApiConfiguration
         this.Security = security;
         this.EnableRouterPublishMetrics = enableRouterPublishMetrics ?? false;
         this.EnableRouterConsumeMetrics = enableRouterConsumeMetrics ?? false;
+        this.StartupRouteTimeoutSeconds = startupRouteTimeoutSeconds ?? 60;
     }
 
     public StreamCreationStrategy StreamCreationStrategy { get; }
@@ -98,6 +100,8 @@ public class StreamingApiConfiguration : IStreamingApiConfiguration
     public bool BatchingResponses { get; }
 
     public uint InitialisationTimeoutSeconds { get; }
+
+    public uint StartupRouteTimeoutSeconds { get; }
 
     public uint TerminationTimeoutSeconds { get; }
 

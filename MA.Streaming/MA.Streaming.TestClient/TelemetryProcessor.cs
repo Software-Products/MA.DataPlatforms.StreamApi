@@ -100,12 +100,12 @@ public class TelemetryProcessor
         }
         catch (OperationCanceledException)
         {
-            // Normal shutdown — cancellationToken was cancelled.
+            // Normal shutdown â€” cancellationToken was cancelled.
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.Cancelled)
         {
             // gRPC wraps cancellation as RpcException(Cancelled) when the token
-            // fires inside MoveNext — treat it the same as OperationCanceledException.
+            // fires inside MoveNext â€” treat it the same as OperationCanceledException.
         }
         finally
         {
@@ -245,7 +245,7 @@ public class TelemetryProcessor
     {
         if (temperature > 95)
         {
-            await this.RaiseAlert("Engine Overheat", $"Engine temperature: {temperature:F1}°C");
+            await this.RaiseAlert("Engine Overheat", $"Engine temperature: {temperature:F1}Â°C");
         }
 
         await UpdateDashboard(
@@ -275,7 +275,7 @@ public class TelemetryProcessor
     {
         if (temperature > 350)
         {
-            await this.RaiseAlert("Brake Overheat", $"{location} temperature: {temperature:F1}°C");
+            await this.RaiseAlert("Brake Overheat", $"{location} temperature: {temperature:F1}Â°C");
         }
 
         await UpdateDashboard(
@@ -309,10 +309,10 @@ public class TelemetryProcessor
         {
             case "Engine.OverTemp":
                 var temperature = values.Count > 0 ? values[0] : 0;
-                await this.RaiseAlert("Engine Overtemperature Event", $"Temperature: {temperature:F1}°C");
+                await this.RaiseAlert("Engine Overtemperature Event", $"Temperature: {temperature:F1}Â°C");
                 break;
             case "Brakes.Overheat":
-                var brakeLocation = values.Count > 1 ? $"Temperature: {values[1]:F1}°C" : "Unknown";
+                var brakeLocation = values.Count > 1 ? $"Temperature: {values[1]:F1}Â°C" : "Unknown";
                 await this.RaiseAlert("Brake Overheating Event", brakeLocation);
                 break;
             default:
@@ -323,7 +323,7 @@ public class TelemetryProcessor
 
     private async Task RaiseAlert(string alertType, string message)
     {
-        Console.WriteLine($"?? ALERT: {alertType} - {message}");
+        Console.WriteLine($"ðŸš¨ ALERT: {alertType} - {message}");
 
         // Send alert as an event packet
         var eventPacket = new EventPacket
@@ -359,7 +359,7 @@ public class TelemetryProcessor
         // Send to dashboard via WebSocket or similar
         await Task.Run(() =>
         {
-            Console.WriteLine($"?? Dashboard Update: {component} = {data}");
+            Console.WriteLine($"ðŸ“Š Dashboard Update: {component} = {data}");
         });
     }
 }
