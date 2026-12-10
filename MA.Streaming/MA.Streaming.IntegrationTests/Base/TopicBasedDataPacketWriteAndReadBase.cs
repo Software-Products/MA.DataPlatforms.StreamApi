@@ -41,7 +41,7 @@ namespace MA.Streaming.IntegrationTests.Base;
 
 public abstract class TopicBasedDataPacketWriteAndReadBase
 {
-    // -- per-concrete-type shared client state ---------------------------------
+    // ── per-concrete-type shared client state ─────────────────────────────────
 
     private sealed class Clients
     {
@@ -55,14 +55,14 @@ public abstract class TopicBasedDataPacketWriteAndReadBase
 
     private Clients Shared => SharedClients.GetOrAdd(this.GetType(), _ => new Clients());
 
-    // -- per-test-instance state -----------------------------------------------
+    // ── per-test-instance state ───────────────────────────────────────────────
 
     private AsyncServerStreamingCall<ReadDataPacketsResponse>? receiveStream;
     private NewConnectionResponse? receiveConnection;
 
     protected CreateDataPacketHelper? CreateDataPacketHelper;
 
-    // -- configuration overrides -----------------------------------------------
+    // ── configuration overrides ───────────────────────────────────────────────
 
     protected abstract string BrokerUrl { get; }
 
@@ -188,9 +188,9 @@ public abstract class TopicBasedDataPacketWriteAndReadBase
         }
     }
 
-    // -- helpers ---------------------------------------------------------------
+    // ── helpers ───────────────────────────────────────────────────────────────
 
-    // -- [Fact] tests ----------------------------------------------------------
+    // ── [Fact] tests ──────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Publish_One_PeriodicDataPacket_Using_AppGroup1Stream_And_SessionKey_To_AppStream1_Topic()

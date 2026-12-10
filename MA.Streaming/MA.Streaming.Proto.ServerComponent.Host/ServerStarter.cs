@@ -74,7 +74,7 @@ internal static class ServerStarter
                     return null;
                 }
 
-                // Security section is resolved from IConfiguration — environment variables
+                // Security section is resolved from IConfiguration â€” environment variables
                 // (StreamApiConfig__Security__*) are layered on top of AppConfig.json.
                 var streamApiConfig = new StreamingApiConfiguration(
                     hostConfig.StreamCreationStrategy,
@@ -97,7 +97,8 @@ internal static class ServerStarter
                     hostConfig.KafkaBrokerConfigWhitelistFilePath,
                     hostConfig.Security,
                     hostConfig.EnableRouterPublishMetrics,
-                    hostConfig.EnableRouterConsumeMetrics);
+                    hostConfig.EnableRouterConsumeMetrics,
+                    hostConfig.StartupRouteTimeoutSeconds);
 
                 var securityConfigProvider = new ConfigurationBasedKafkaSecurityConfigProvider(streamApiConfig);
 

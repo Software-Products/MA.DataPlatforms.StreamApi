@@ -29,7 +29,7 @@ public static class KafkaPublishingConfigCreator
 
     /// <summary>
     /// Stream API producer opinions expressed as raw librdkafka keys. Only values that differ from
-    /// Confluent/librdkafka defaults are listed here — everything else uses the Confluent default.
+    /// Confluent/librdkafka defaults are listed here â€” everything else uses the Confluent default.
     /// The JSON broker config file is layered on top of these via the override mechanism.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> DefaultProperties =

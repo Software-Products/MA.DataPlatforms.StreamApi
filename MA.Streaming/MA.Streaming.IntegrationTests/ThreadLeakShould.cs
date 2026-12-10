@@ -19,22 +19,22 @@
 //
 //   1. One always-running task listens on GetSessionStartNotification.
 //      On each notification it creates a connection and opens a ReadPackets
-//      stream, then starts a MoveNext loop � exactly as described in the report.
+//      stream, then starts a MoveNext loop – exactly as described in the report.
 //
 //   2. One always-running task listens on GetSessionStopNotification.
 //      On each notification it cancels the reader CTS, awaits the MoveNext
-//      task and disposes the stream � again exactly as described.
+//      task and disposes the stream – again exactly as described.
 //
 //   3. The test itself drives the cycle by calling CreateSession / EndSession,
 //      which triggers the notifications (simulating what BridgeService does).
 //
 // Thread accounting
-// -----------------
+// ─────────────────
 // While a session is open the following extra threads are legitimate:
-//   � GetSessionStartNotification server handler (always running � 1 total)
-//   � GetSessionStopNotification  server handler (always running � 1 total)
-//   � GenericBuffer Task.Run loop          (per open reader)
-//   � gRPC handler blocked on WaitOne()   (per open reader)
+//   • GetSessionStartNotification server handler (always running – 1 total)
+//   • GetSessionStopNotification  server handler (always running – 1 total)
+//   • GenericBuffer Task.Run loop          (per open reader)
+//   • gRPC handler blocked on WaitOne()   (per open reader)
 //
 // After the session closes those per-reader threads must be released.
 // The always-running notification-listener threads are expected to persist

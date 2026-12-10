@@ -111,7 +111,8 @@ public sealed class Server : IServer
             validatingStreamingApiConfiguration.KafkaBrokerConfigWhitelistFilePath,
             validatingStreamingApiConfiguration.Security,
             validatingStreamingApiConfiguration.EnableRouterPublishMetrics,
-            validatingStreamingApiConfiguration.EnableRouterConsumeMetrics);
+            validatingStreamingApiConfiguration.EnableRouterConsumeMetrics,
+            validatingStreamingApiConfiguration.StartupRouteTimeoutSeconds);
     }
 
     public void Dispose()

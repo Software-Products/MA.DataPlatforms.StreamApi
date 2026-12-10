@@ -35,7 +35,7 @@ public interface IDataFormatInfoService
 
     public IReadOnlyList<DataFormatRecord> GetDataSourceDataFormats(string datasource);
 
-    public void Start();
+    public bool Start();
 
     public void Stop();
 }

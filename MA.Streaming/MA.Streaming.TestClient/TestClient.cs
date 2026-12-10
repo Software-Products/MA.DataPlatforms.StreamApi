@@ -40,7 +40,7 @@ internal static class TestClient
     {
         var port = IsPortAvailable(13579) ? 13579 : FindFreePortAfter(13579);
 
-        // -- suppress ASP.NET Core / Kestrel console noise ---------------------
+        // ── suppress ASP.NET Core / Kestrel console noise ─────────────────────
         // Must be set BEFORE StreamingApiClientFactory creates the Kestrel host,
         // because the embedded host reads these environment variables at startup.
         // Serilog alone is not enough: ASP.NET Core's ILoggerFactory writes its
@@ -70,9 +70,9 @@ internal static class TestClient
             .Build();
 
         // Serilog logger selection:
-        //   --verbose              ? full config from AppConfig.json (all levels)
-        //   --thread-leak          ? Warning+ only (clean stats-only output)
-        //   default (no flags)     ? Warning+ only (clean application output)
+        //   --verbose              → full config from AppConfig.json (all levels)
+        //   --thread-leak          → Warning+ only (clean stats-only output)
+        //   default (no flags)     → Warning+ only (clean application output)
         Logger serilogLogger;
         if (verbose)
         {
@@ -116,7 +116,7 @@ internal static class TestClient
             logger);
         await streamApi.InitialiseAsync();
 
-        // -- --monitor mode ----------------------------------------------------
+        // ── --monitor mode ────────────────────────────────────────────────────
         // Usage:
         //   dotnet run -- --monitor [--data-source <DataSource>]
         //
@@ -152,7 +152,7 @@ internal static class TestClient
             return;
         }
 
-        // -- --thread-leak mode ------------------------------------------------
+        // ── --thread-leak mode ────────────────────────────────────────────────
         // Usage:
         //   dotnet run -- --thread-leak [--sessions <N>] [--duration-seconds <S>]
         //
@@ -179,7 +179,7 @@ internal static class TestClient
             return;
         }
 
-        // -- default: live producer + processor --------------------------------
+        // ── default: live producer + processor ────────────────────────────────
         var tasks = new List<Task>();
         var producer = new TelemetryProducer(streamApi, "vehicle-001");
 
